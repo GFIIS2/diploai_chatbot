@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SAM Template optimizada para AIChatbotFacilito con entornos Dev y Prod
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+    Description: Entorno de despliegue (dev o prod)
+  ProjectName:
+    Type: String
+    Description: Nombre del proyecto
+  OpenApiKey:
+    Type: String
+    Description: "OpenAI API Key"  
+  DBConnect:
+    Type: String
+    Description: "PSQL Database"
+  QdrantURL:
+    Type: String
+    Description: "QDRANT_URL"
+  QdrantApiKey:
+    Type: String
+    Description: "QDRANT_API_KEY"
+
+Globals:
+  Function:
+    Timeout: 60
+    MemorySize: 1024
+    Architectures:
+      - x86_64
+
+Resources:
+  AIChatbotFacilitoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "AIChatbotFacilitoFunction-${Environment}"
+      PackageType: Image
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AmazonLexFullAccess
+        - AmazonS3FullAccess
+      Environment:
+        Variables:
+          PROJECT_NAME: !Ref ProjectName
+          OPENAI_API_KEY: !Ref OpenApiKey
+          DB_CONNECT: !Ref DBConnect
+          QDRANT_URL: !Ref QdrantURL
+          QDRANT_API_KEY: !Ref QdrantApiKey
+
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /ai
+            Method: post
+            RestApiId: !Ref WebhookChatbotFacilitoApi
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: ./chatbot
+      DockerTag: python3.11-v1
+
+  WebhookChatbotFacilitoApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "WebhookChatbotFacilitoApi-${Environment}"
+      StageName: !Ref Environment
+      EndpointConfiguration: REGIONAL
+
+Outputs:
+  ApiUrl:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${WebhookChatbotFacilitoApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/ai"
+
+  FunctionArn:
+    Description: "Lambda Function ARN"
+    Value: !GetAtt AIChatbotFacilitoFunction.Arn

@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SAM Template optimizada para WebhookChatbotFacilito con entornos Dev y Prod
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+    Description: Entorno de despliegue (dev o prod)
+  ProjectName:
+    Type: String
+    Description: Nombre del proyecto
+  TwilioAccountSID:
+    Type: String
+    Description: "Twilio Account SID"
+  TwilioAuthToken:
+    Type: String
+    Description: "Twilio Auth Token"
+  OpenApiKey:
+    Type: String
+    Description: "OpenAI API Key"  
+  DBConnect:
+    Type: String
+    Description: "PSQL Database"
+  LEXBotID:
+    Type: String
+    Description: "Lex Bot ID"
+  LEXBotAliasID:
+    Type: String
+    Description: "Lex Bot Alias ID"
+  LEXLocaleID:
+    Type: String
+    Description: "Lex Locale ID"
+  S3BucketName:
+    Type: String
+    Description: "S3 Bucket Name"
+  APIChatbotAI:
+    Type: String
+    Description: "API Chatbot AI"
+  MaxTimeSessionMinutes:
+    Type: String
+    Description: "Max Time Session Minutes"
+
+Globals:
+  Function:
+    Timeout: 60
+    MemorySize: 512
+    Architectures:
+      - x86_64
+
+Resources:
+  WebhookChatbotFacilitoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "WebhookChatbotFacilitoFunction-${Environment}"
+      PackageType: Image
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AmazonLexFullAccess
+        - AmazonS3FullAccess
+      Environment:
+        Variables:
+          PROJECT_NAME: !Ref ProjectName
+          TWILIO_ACCOUNT_SID: !Ref TwilioAccountSID
+          TWILIO_AUTH_TOKEN: !Ref TwilioAuthToken
+          OPENAI_API_KEY: !Ref OpenApiKey
+          DB_CONNECT: !Ref DBConnect
+          LEX_BOT_ID: !Ref LEXBotID
+          LEX_BOT_ALIAS_ID: !Ref LEXBotAliasID
+          LEX_LOCALE_ID: !Ref LEXLocaleID
+          S3_BUCKET_NAME: !Ref S3BucketName
+          API_CHATBOT_AI: !Ref APIChatbotAI
+          MAX_TIME_SESSION_MINUTES: !Ref MaxTimeSessionMinutes
+
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /chat
+            Method: post
+            RestApiId: !Ref WebhookChatbotFacilitoApi
+    Metadata:
+      Dockerfile: Dockerfile
+      DockerContext: ./webhook
+      DockerTag: python3.11-v1
+
+  WebhookChatbotFacilitoApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "WebhookChatbotFacilitoApi-${Environment}"
+      StageName: !Ref Environment
+      EndpointConfiguration: REGIONAL
+
+Outputs:
+  ApiUrl:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${WebhookChatbotFacilitoApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/chat"
+
+  FunctionArn:
+    Description: "Lambda Function ARN"
+    Value: !GetAtt WebhookChatbotFacilitoFunction.Arn
